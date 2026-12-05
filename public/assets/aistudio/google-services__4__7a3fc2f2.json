@@ -1,0 +1,40 @@
+{
+  "project_info": {
+    "project_number": "383922214269",
+    "firebase_url": "https://rare-keyboard-default-rtdb.firebaseio.com",
+    "project_id": "rare-keyboard",
+    "storage_bucket": "rare-keyboard.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:383922214269:android:f2b403b377d87b3cda2814",
+        "android_client_info": {
+          "package_name": "com.rarekeyboard"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "383922214269-3jaitopuvnv32ql96h92tas2ss8o7v38.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCFDc14GFChrZXviqOyoaYurEV7coyfCpc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "383922214269-3jaitopuvnv32ql96h92tas2ss8o7v38.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,183 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account and admin-controlled subscription state",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "authProvider": { "type": "string" },
+        "country": { "type": "string" },
+        "activePlanName": { "type": "string" },
+        "subscriptionStatus": { "type": "string", "enum": ["free", "active", "expired"] },
+        "subscriptionExpiresAtMillis": { "type": "integer" },
+        "isAdFree": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "subscriptionStatus", "isAdFree", "createdAt"]
+    },
+    "KeyboardTheme": {
+      "title": "KeyboardTheme",
+      "description": "Admin-published or user-created keyboard theme with Cloudinary image URL",
+      "type": "object",
+      "properties": {
+        "themeName": { "type": "string" },
+        "description": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "category": { "type": "string" },
+        "creatorId": { "type": "string" },
+        "creatorName": { "type": "string" },
+        "isPublic": { "type": "boolean" },
+        "isPublished": { "type": "boolean" },
+        "isAdRequired": { "type": "boolean" },
+        "bgColorHex": { "type": "string" },
+        "keyColorHex": { "type": "string" },
+        "textColorHex": { "type": "string" },
+        "keyShape": { "type": "string" },
+        "borderEnabled": { "type": "boolean" },
+        "keyTransparency": { "type": "number" },
+        "reportCount": { "type": "integer" },
+        "moderationStatus": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["themeName", "creatorId", "isPublic", "isPublished", "createdAt"]
+    },
+    "FavoriteTheme": {
+      "title": "FavoriteTheme",
+      "description": "User favorite theme synchronization record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "themeId": { "type": "string" },
+        "themeName": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "category": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "themeId", "themeName", "createdAt"]
+    },
+    "SubscriptionPlan": {
+      "title": "SubscriptionPlan",
+      "description": "Admin-configured subscription tier",
+      "type": "object",
+      "properties": {
+        "planName": { "type": "string" },
+        "description": { "type": "string" },
+        "priceDisplay": { "type": "string" },
+        "priceAmount": { "type": "number" },
+        "currency": { "type": "string" },
+        "durationDays": { "type": "integer" },
+        "country": { "type": "string" },
+        "paymentMethods": { "type": "array" },
+        "isAvailable": { "type": "boolean" }
+      },
+      "required": ["planName", "priceAmount", "currency", "durationDays", "country", "isAvailable"]
+    },
+    "PaymentRequest": {
+      "title": "PaymentRequest",
+      "description": "Manual payment verification request (bKash, Nagad, UPI)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "planId": { "type": "string" },
+        "planName": { "type": "string" },
+        "amountDisplay": { "type": "string" },
+        "amount": { "type": "number" },
+        "currency": { "type": "string" },
+        "country": { "type": "string" },
+        "paymentMethod": { "type": "string" },
+        "transactionId": { "type": "string" },
+        "referenceNumber": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "adminNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "planId", "paymentMethod", "transactionId", "status", "createdAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Admin announcement feed entry",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "category": { "type": "string" },
+        "priority": { "type": "integer" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "message", "isActive"]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Global admin-controlled Ad, Payment, Cloudinary, and Translation settings",
+      "type": "object",
+      "properties": {
+        "adsEnabled": { "type": "boolean" },
+        "adProvider": { "type": "string" },
+        "bkashNumber": { "type": "string" },
+        "nagadNumber": { "type": "string" },
+        "upiId": { "type": "string" },
+        "cloudinaryCloudName": { "type": "string" },
+        "cloudinaryUploadPreset": { "type": "string" }
+      }
+    },
+    "ThemeReport": {
+      "title": "ThemeReport",
+      "description": "Moderation report for public community themes",
+      "type": "object",
+      "properties": {
+        "themeId": { "type": "string" },
+        "reporterId": { "type": "string" },
+        "reason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["themeId", "reporterId", "reason", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles and admin-controlled subscription flags"
+    },
+    "/themes/{themeId}": {
+      "schema": { "$ref": "#/entities/KeyboardTheme" },
+      "description": "Admin-managed themes and user private themes"
+    },
+    "/publicThemes/{themeId}": {
+      "schema": { "$ref": "#/entities/KeyboardTheme" },
+      "description": "Community-published public themes"
+    },
+    "/favorites/{favoriteId}": {
+      "schema": { "$ref": "#/entities/FavoriteTheme" },
+      "description": "Per-user favorite theme records"
+    },
+    "/subscriptions/{planId}": {
+      "schema": { "$ref": "#/entities/SubscriptionPlan" },
+      "description": "Admin-managed subscription plans"
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PaymentRequest" },
+      "description": "Manual payment verification requests"
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Admin announcements"
+    },
+    "/appSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/AppSettings" },
+      "description": "Global application settings managed by Admin"
+    },
+    "/themeReports/{reportId}": {
+      "schema": { "$ref": "#/entities/ThemeReport" },
+      "description": "Moderation reports submitted by users"
+    }
+  }
+}

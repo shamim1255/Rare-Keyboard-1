@@ -1,0 +1,258 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isValidUserProfile(data) {
+      return data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             (!('country' in data) || (data.country is string && data.country.size() <= 16)) &&
+             data.subscriptionStatus in ['free', 'active', 'expired'] &&
+             data.isAdFree is bool;
+    }
+
+    function isValidTheme(data) {
+      return data.themeName is string && data.themeName.size() >= 1 && data.themeName.size() <= 80 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 400)) &&
+             (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 600)) &&
+             (!('category' in data) || (data.category is string && data.category.size() <= 40)) &&
+             data.creatorId is string && data.creatorId.size() > 0 && data.creatorId.size() <= 128 &&
+             (!('creatorName' in data) || (data.creatorName is string && data.creatorName.size() <= 80)) &&
+             data.isPublic is bool &&
+             data.isPublished is bool &&
+             (!('isAdRequired' in data) || data.isAdRequired is bool);
+    }
+
+    function isValidPaymentRequest(data) {
+      return data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             data.planId is string && data.planId.size() > 0 && data.planId.size() <= 128 &&
+             data.planName is string && data.planName.size() > 0 && data.planName.size() <= 80 &&
+             data.paymentMethod is string && data.paymentMethod.size() > 0 && data.paymentMethod.size() <= 40 &&
+             data.transactionId is string && data.transactionId.size() >= 3 && data.transactionId.size() <= 100 &&
+             (!('referenceNumber' in data) || (data.referenceNumber is string && data.referenceNumber.size() <= 100)) &&
+             data.status in ['pending', 'approved', 'rejected'];
+    }
+
+    // Admins registry (managed strictly via Firebase Console / Admin SDK)
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && request.auth.uid == adminId;
+      allow list, write: if false;
+    }
+
+    // Users collection: users cannot modify subscriptionStatus, isAdFree, activePlanName, or expiry
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().uid == request.auth.uid &&
+                       incoming().subscriptionStatus == 'free' &&
+                       incoming().isAdFree == false &&
+                       incoming().subscriptionExpiresAtMillis == 0 &&
+                       incoming().activePlanName == '' &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) && (
+                         isAdmin() || (
+                           request.auth.uid == userId &&
+                           incoming().uid == existing().uid &&
+                           incoming().createdAt == existing().createdAt &&
+                           incoming().subscriptionStatus == existing().subscriptionStatus &&
+                           incoming().isAdFree == existing().isAdFree &&
+                           incoming().subscriptionExpiresAtMillis == existing().subscriptionExpiresAtMillis &&
+                           incoming().activePlanName == existing().activePlanName &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'displayName', 'email', 'photoUrl', 'country', 'updatedAt'
+                           ]) &&
+                           incoming().updatedAt is timestamp &&
+                           incoming().updatedAt <= request.time
+                         )
+                       );
+
+      allow delete: if isAdmin();
+    }
+
+    // Admin-published themes & user private themes
+    match /themes/{themeId} {
+      allow get: if isValidId(themeId) && (
+        existing().isPublished == true ||
+        (isSignedIn() && existing().creatorId == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if existing().isPublished == true ||
+                     (isSignedIn() && existing().creatorId == request.auth.uid) ||
+                     isAdmin();
+
+      allow create: if isSignedIn() &&
+                       isValidId(themeId) &&
+                       isValidTheme(incoming()) && (
+                         isAdmin() || (
+                           incoming().creatorId == request.auth.uid &&
+                           incoming().isPublic == false &&
+                           incoming().isAdRequired == false &&
+                           incoming().createdAt is timestamp &&
+                           incoming().createdAt <= request.time
+                         )
+                       );
+
+      allow update: if isSignedIn() &&
+                       isValidId(themeId) &&
+                       isValidTheme(incoming()) && (
+                         isAdmin() || (
+                           existing().creatorId == request.auth.uid &&
+                           incoming().creatorId == existing().creatorId &&
+                           incoming().createdAt == existing().createdAt &&
+                           incoming().isAdRequired == existing().isAdRequired &&
+                           incoming().updatedAt is timestamp &&
+                           incoming().updatedAt <= request.time
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(themeId) && (
+        existing().creatorId == request.auth.uid || isAdmin()
+      );
+    }
+
+    // Community public themes
+    match /publicThemes/{themeId} {
+      allow get: if isValidId(themeId) && (
+        (existing().isPublic == true && existing().isPublished == true) ||
+        (isSignedIn() && existing().creatorId == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if (existing().isPublic == true && existing().isPublished == true) ||
+                     (isSignedIn() && existing().creatorId == request.auth.uid) ||
+                     isAdmin();
+
+      allow create: if isSignedIn() &&
+                       isValidId(themeId) &&
+                       isValidTheme(incoming()) &&
+                       incoming().creatorId == request.auth.uid &&
+                       incoming().isPublic == true &&
+                       incoming().isAdRequired == false &&
+                       incoming().reportCount == 0 &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time;
+
+      allow update: if isSignedIn() &&
+                       isValidId(themeId) &&
+                       isValidTheme(incoming()) && (
+                         isAdmin() || (
+                           existing().creatorId == request.auth.uid &&
+                           incoming().creatorId == existing().creatorId &&
+                           incoming().createdAt == existing().createdAt &&
+                           incoming().reportCount == existing().reportCount &&
+                           incoming().moderationStatus == existing().moderationStatus &&
+                           incoming().isAdRequired == existing().isAdRequired
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(themeId) && (
+        existing().creatorId == request.auth.uid || isAdmin()
+      );
+    }
+
+    // Theme moderation reports
+    match /themeReports/{reportId} {
+      allow get, list: if isAdmin();
+      allow create: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       incoming().reporterId == request.auth.uid &&
+                       incoming().themeId is string && incoming().themeId.size() > 0 &&
+                       incoming().reason is string && incoming().reason.size() > 0 && incoming().reason.size() <= 300 &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time;
+      allow update, delete: if isAdmin();
+    }
+
+    // User favorite themes (strictly isolated per user)
+    match /favorites/{favoriteId} {
+      allow get: if isSignedIn() && isValidId(favoriteId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isSignedIn() &&
+                       isValidId(favoriteId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().themeId is string && incoming().themeId.size() > 0 &&
+                       incoming().themeName is string && incoming().themeName.size() > 0 &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time;
+      allow update: if isSignedIn() &&
+                       isValidId(favoriteId) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId;
+      allow delete: if isSignedIn() && isValidId(favoriteId) && existing().userId == request.auth.uid;
+    }
+
+    // Subscription plans (Admin managed; available plans readable by users)
+    match /subscriptions/{planId} {
+      allow get: if isValidId(planId) && (existing().isAvailable == true || isAdmin());
+      allow list: if existing().isAvailable == true || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Manual payment requests: users can create pending requests and read their own; ONLY Admin can approve/reject
+    match /payments/{paymentId} {
+      allow get: if isSignedIn() && isValidId(paymentId) && (
+        existing().userId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(paymentId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'pending' &&
+                       incoming().adminNote == '' &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       isValidPaymentRequest(incoming());
+
+      allow update, delete: if isAdmin();
+    }
+
+    // Announcements (Admin managed)
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && (existing().isActive == true || isAdmin());
+      allow list: if existing().isActive == true || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Global settings (payment numbers, remote ad config, cloudinary preset)
+    match /appSettings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if isAdmin();
+      allow write: if isAdmin();
+    }
+  }
+}

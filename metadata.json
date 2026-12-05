@@ -1,0 +1,6 @@
+{
+  "name": "Rare Keyboard",
+  "description": "Multilingual Android Input Method keyboard with Bengali phonetic, English, Hindi, live translation, theme store, custom theme studio, and productivity tools.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
